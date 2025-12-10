@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest  # atau versi spesifik seperti 23.0
+    container_name: keycloak
+    restart: unless-stopped
+    depends_on:
+      - db
+    networks:
+      - traefik-public
+    environment:
+      # Keycloak Configuration
+      - KC_DB=postgres
+      - KC_DB_URL_HOST=db
+      - KC_DB_URL_DATABASE=keycloak
+      - KC_DB_USERNAME=keycloak
+      - KC_DB_PASSWORD=keycloak
+      - KC_HOSTNAME_STRICT=false
+      - KC_HOSTNAME_STRICT_HTTPS=false
+      - KC_HTTP_ENABLED=true
+      - KC_PROXY=edge  # Penting untuk reverse proxy
+      - KC_HOSTNAME=auth.maipark.com
+      - KC_HOSTNAME_PORT=443
+      - KC_HOSTNAME_STRICT_BACKCHANNEL=false
+      
+      # Admin credentials (ubah di production!)
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      
+      # Java options
+      - JAVA_OPTS_APPEND=-Xms512m -Xmx1024m
+    command: start
+    labels:
+      # Enable Traefik
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
+      
+      # Production Router
+      - "traefik.http.routers.keycloak-prod.rule=Host(`auth.maipark.com`)"
+      - "traefik.http.routers.keycloak-prod.entrypoints=https"
+      - "traefik.http.routers.keycloak-prod.tls=true"
+      - "traefik.http.routers.keycloak-prod.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.keycloak-prod.service=keycloak-service"
+      - "traefik.http.routers.keycloak-prod.middlewares=keycloak-headers,keycloak-compress"
+      
+      # Development Router
+      - "traefik.http.routers.keycloak-dev.rule=Host(`auth-dev.maipark.com`) || Host(`auth.localhost`)"
+      - "traefik.http.routers.keycloak-dev.entrypoints=https"
+      - "traefik.http.routers.keycloak-dev.service=keycloak-service"
+      - "traefik.http.routers.keycloak-dev.middlewares=keycloak-headers,keycloak-compress,keycloak-cors-dev"
+      
+      # Service
+      - "traefik.http.services.keycloak-service.loadbalancer.server.port=8080"
+      
+      # Middlewares
+      - "traefik.http.middlewares.keycloak-headers.headers.customRequestHeaders.X-Forwarded-Proto=https"
+      - "traefik.http.middlewares.keycloak-headers.headers.customRequestHeaders.X-Forwarded-Host=auth.maipark.com"
+      - "traefik.http.middlewares.keycloak-headers.headers.customResponseHeaders.X-Content-Type-Options=nosniff"
+      - "traefik.http.middlewares.keycloak-headers.headers.customResponseHeaders.X-Frame-Options=SAMEORIGIN"
+      - "traefik.http.middlewares.keycloak-headers.headers.customResponseHeaders.X-XSS-Protection=1; mode=block"
+      - "traefik.http.middlewares.keycloak-headers.headers.customResponseHeaders.Referrer-Policy=strict-origin-when-cross-origin"
+      - "traefik.http.middlewares.keycloak-headers.headers.sslRedirect=true"
+      - "traefik.http.middlewares.keycloak-headers.headers.forceSTSHeader=true"
+      - "traefik.http.middlewares.keycloak-headers.headers.stsSeconds=31536000"
+      
+      - "traefik.http.middlewares.keycloak-compress.compress=true"
+      
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.accessControlAllowMethods=GET,POST,PUT,DELETE,OPTIONS,PATCH"
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.accessControlAllowOriginList=*"
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.accessControlAllowHeaders=*"
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.accessControlAllowCredentials=true"
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.accessControlMaxAge=3600"
+      - "traefik.http.middlewares.keycloak-cors-dev.headers.addVaryHeader=true"
+
+  db:
+    image: postgres:15
+    container_name: keycloak-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=keycloak
+      - POSTGRES_USER=keycloak
+      - POSTGRES_PASSWORD=keycloak
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data/pgdata
+    networks:
+      - traefik-public
+
+volumes:
+  keycloak-db-data:
+
+networks:
+  traefik-public:
+    external: true
+

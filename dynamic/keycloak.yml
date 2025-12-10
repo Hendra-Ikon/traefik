@@ -1,0 +1,85 @@
+# Konfigurasi untuk Keycloak Application
+# Domain: auth.maipark.com
+
+http:
+  routers:
+    # Keycloak - Production
+    keycloak-prod:
+      rule: "Host(`auth.maipark.com`)"
+      entryPoints:
+        - https
+      service: keycloak-service
+      middlewares:
+        - keycloak-headers
+        - keycloak-compress
+      tls:
+        # Menggunakan wildcard certificate *.maipark.com dari traefik.yml
+        # Traefik akan otomatis match certificate dengan domain auth.maipark.com
+        # Jika ingin pakai Let's Encrypt, uncomment baris di bawah:
+        # certResolver: letsencrypt
+
+    # Keycloak - Development
+    keycloak-dev:
+      rule: "Host(`auth-dev.maipark.com`) || Host(`auth.localhost`)"
+      entryPoints:
+        - https
+      service: keycloak-service
+      middlewares:
+        - keycloak-headers
+        - keycloak-compress
+        - keycloak-cors-dev
+      tls:
+        # Untuk development, bisa skip atau gunakan self-signed
+        # certResolver: letsencrypt
+
+  services:
+    keycloak-service:
+      loadBalancer:
+        servers:
+          - url: "http://keycloak:8080"  # Sesuaikan dengan container name dan port Keycloak
+        healthCheck:
+          path: "/health/ready"
+          interval: "30s"
+          timeout: "10s"
+
+  middlewares:
+    # Headers untuk Keycloak
+    keycloak-headers:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Proto: "https"
+          X-Forwarded-Host: "auth.maipark.com"
+          X-Forwarded-For: ""
+        customResponseHeaders:
+          X-Content-Type-Options: "nosniff"
+          X-Frame-Options: "SAMEORIGIN"  # Keycloak butuh SAMEORIGIN untuk iframe
+          X-XSS-Protection: "1; mode=block"
+          Referrer-Policy: "strict-origin-when-cross-origin"
+        sslRedirect: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 31536000
+
+    # Compression untuk Keycloak
+    keycloak-compress:
+      compress: {}
+
+    # CORS untuk development
+    keycloak-cors-dev:
+      headers:
+        accessControlAllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+          - PATCH
+        accessControlAllowOriginList:
+          - "*"
+        accessControlAllowHeaders:
+          - "*"
+        accessControlAllowCredentials: true
+        accessControlMaxAge: 3600
+        addVaryHeader: true
+

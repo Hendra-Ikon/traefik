@@ -1,0 +1,22 @@
+# Environment files
+.env
+.env.dev
+.env.prod
+.env.local
+.env.*.local
+
+# Certificates
+acme/acme.json
+certs/*.crt
+certs/*.key
+certs/*.pem
+!certs/.gitkeep
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
