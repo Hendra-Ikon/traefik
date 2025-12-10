@@ -10,7 +10,11 @@ entryPoints:
 
   https:
     address: ":443"
-    # TLS certificate akan dikonfigurasi di level global atau router
+    # Wildcard certificate untuk *.maipark.com
+    tls:
+      certificates:
+        - certFile: "/certs/maipark.com.crt"
+          keyFile: "/certs/maipark.com.key"
 
 # API & Dashboard
 api:
@@ -44,13 +48,8 @@ providers:
 #         entryPoint: http
 #       caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
 
-# TLS Options & Certificates
+# TLS Options
 tls:
-  stores:
-    default:
-      defaultCertificate:
-        certFile: "/certs/maipark.com.crt"
-        keyFile: "/certs/maipark.com.key"
   options:
     default:
       minVersion: "VersionTLS12"
