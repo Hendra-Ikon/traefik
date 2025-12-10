@@ -47,6 +47,8 @@ http:
         customRequestHeaders:
           X-Forwarded-Proto: "https"
           X-Forwarded-Host: "auth.maipark.com"
+          X-Forwarded-Port: "443"
+          X-Forwarded-Ssl: "on"
           X-Forwarded-For: ""
         customResponseHeaders:
           X-Content-Type-Options: "nosniff"
