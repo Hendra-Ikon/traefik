@@ -16,7 +16,7 @@ http:
         # Menggunakan wildcard certificate *.maipark.com dari traefik.yml
         # Certificate sudah dikonfigurasi di entrypoint https di traefik.yml
         # Traefik akan otomatis match certificate dengan domain auth.maipark.com
-        # options: default  # Menggunakan TLS options default dari traefik.yml
+        options: default
 
     # Redirect IP Keycloak ke domain
     # Menangani akses ke IP Traefik server (192.168.4.66) dan redirect ke domain

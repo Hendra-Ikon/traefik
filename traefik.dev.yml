@@ -10,7 +10,11 @@ entryPoints:
 
   https:
     address: ":443"
-    # TLS opsional untuk localhost
+    # Wildcard certificate untuk *.maipark.com
+    tls:
+      certificates:
+        - certFile: "/certs/maipark.com.crt"
+          keyFile: "/certs/maipark.com.key"
 
 # API & Dashboard
 api:
