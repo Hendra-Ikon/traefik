@@ -18,6 +18,22 @@ http:
         # Jika ingin pakai Let's Encrypt, uncomment baris di bawah:
         # certResolver: letsencrypt
 
+    # Redirect IP Keycloak ke domain
+    # Menangani akses ke IP Traefik server (192.168.4.66) dan redirect ke domain
+    # CATATAN PENTING: 
+    # - Jika akses langsung ke http://192.168.4.67:8080 (IP Keycloak langsung),
+    #   itu melewati Traefik, jadi redirect harus dikonfigurasi di Keycloak sendiri
+    # - Router ini hanya menangani akses ke IP Traefik server (192.168.4.66)
+    keycloak-ip-redirect:
+      rule: "Host(`192.168.4.67`) || Host(`192.168.4.66`)"
+      entryPoints:
+        - http
+        - https
+      middlewares:
+        - keycloak-redirect-to-domain
+      # Service diperlukan oleh Traefik, tapi middleware redirect akan menangani sebelum request sampai ke service
+      service: keycloak-service
+
     # Keycloak - Development
     keycloak-dev:
       rule: "Host(`auth-dev.maipark.com`) || Host(`auth.localhost`) || Host(`keycloak.localhost`)"
@@ -41,6 +57,14 @@ http:
           timeout: "10s"
 
   middlewares:
+    # Redirect IP ke domain
+    # Redirect semua request ke IP ke domain https://auth.maipark.com
+    keycloak-redirect-to-domain:
+      redirectRegex:
+        regex: "^https?://192\\.168\\.4\\.(66|67)(:\\d+)?(/.*)?$"
+        replacement: "https://auth.maipark.com${3}"
+        permanent: true
+
     # Headers untuk Keycloak (Production)
     keycloak-headers:
       headers:
