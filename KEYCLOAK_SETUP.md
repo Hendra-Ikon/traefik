@@ -1,6 +1,8 @@
 # Setup Keycloak dengan Traefik (Development Branch)
 
-Konfigurasi Traefik untuk Keycloak saja, dengan URL: `http://192.168.4.67:8080/`
+Konfigurasi Traefik untuk Keycloak di server terpisah:
+- **Traefik Server:** `192.168.4.66:8080` (Dashboard)
+- **Keycloak Server:** `192.168.4.67:8080` (Service)
 
 ## ✅ Konfigurasi
 

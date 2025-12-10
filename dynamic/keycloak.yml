@@ -33,12 +33,8 @@ http:
     keycloak-service:
       loadBalancer:
         servers:
-          # Jika Keycloak di-deploy via Docker Compose dengan Traefik labels,
-          # Traefik akan otomatis discover service dari Docker labels
-          # Jika Keycloak di server terpisah, gunakan URL di bawah:
-          - url: "http://keycloak-dev:8080"  # Container name dari docker-compose
-          # Atau untuk server eksternal:
-          # - url: "http://192.168.4.67:8080"
+          # Keycloak di server terpisah: 192.168.4.67:8080
+          - url: "http://192.168.4.67:8080"
         healthCheck:
           path: "/health/ready"
           interval: "30s"
