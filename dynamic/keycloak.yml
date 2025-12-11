@@ -29,9 +29,8 @@ http:
     keycloak:
       loadBalancer:
         servers:
-          # GANTI <KEYCLOAK_SERVER_IP> dengan IP server Keycloak
-          # Contoh: "http://192.168.4.67:8080"
-          - url: "http://<KEYCLOAK_SERVER_IP>:8080"
+          # Keycloak di server terpisah: 192.168.4.67:8080
+          - url: "http://192.168.4.67:8080"
         passHostHeader: true
 
 tls:
