@@ -1,123 +1,53 @@
-# Konfigurasi untuk Keycloak Application
-# Domain: auth.maipark.com
+# Dynamic Configuration untuk Keycloak
+# Keycloak berjalan di server terpisah (IP: <KEYCLOAK_SERVER_IP>)
+# Ganti <KEYCLOAK_SERVER_IP> dengan IP server Keycloak (misalnya: 192.168.4.67)
 
 http:
   routers:
-    # Keycloak - Production
-    keycloak-prod:
+    keycloak-https:
       rule: "Host(`auth.maipark.com`)"
       entryPoints:
-        - https
-      service: keycloak-service
+        - websecure
+      service: keycloak
       middlewares:
         - keycloak-headers
-        - keycloak-compress
-      tls:
-        # Menggunakan wildcard certificate *.maipark.com dari traefik.yml
-        # Certificate sudah dikonfigurasi di entrypoint https di traefik.yml
-        # Traefik akan otomatis match certificate dengan domain auth.maipark.com
-        options: default
-
-    # Redirect IP Keycloak ke domain
-    # Menangani akses ke IP Traefik server (192.168.4.66) dan redirect ke domain
-    # CATATAN PENTING: 
-    # - Jika akses langsung ke http://192.168.4.67:8080 (IP Keycloak langsung),
-    #   itu melewati Traefik, jadi redirect harus dikonfigurasi di Keycloak sendiri
-    # - Router ini hanya menangani akses ke IP Traefik server (192.168.4.66)
-    keycloak-ip-redirect:
-      rule: "Host(`192.168.4.67`) || Host(`192.168.4.66`)"
-      entryPoints:
-        - http
-        - https
-      middlewares:
-        - keycloak-redirect-to-domain
-      # Service diperlukan oleh Traefik, tapi middleware redirect akan menangani sebelum request sampai ke service
-      service: keycloak-service
-
-    # Keycloak - Development
-    keycloak-dev:
-      rule: "Host(`auth-dev.maipark.com`) || Host(`auth.localhost`) || Host(`keycloak.localhost`)"
-      entryPoints:
-        - http  # Gunakan http untuk development
-      service: keycloak-service
-      middlewares:
-        - keycloak-headers-dev
-        - keycloak-compress
-        - keycloak-cors-dev
-
-  services:
-    keycloak-service:
-      loadBalancer:
-        servers:
-          # Keycloak di server terpisah: 192.168.4.67:8080
-          - url: "http://192.168.4.67:8080"
-        healthCheck:
-          path: "/health/ready"
-          interval: "30s"
-          timeout: "10s"
+      tls: {}
 
   middlewares:
-    # Redirect IP ke domain
-    # Redirect semua request ke IP ke domain https://auth.maipark.com
-    keycloak-redirect-to-domain:
-      redirectRegex:
-        regex: "^https?://192\\.168\\.4\\.(66|67)(:\\d+)?(/.*)?$"
-        replacement: "https://auth.maipark.com${3}"
-        permanent: true
-
-    # Headers untuk Keycloak (Production)
     keycloak-headers:
       headers:
+        # Forward headers ke Keycloak - PENTING untuk Keycloak
         customRequestHeaders:
           X-Forwarded-Proto: "https"
           X-Forwarded-Host: "auth.maipark.com"
           X-Forwarded-Port: "443"
-          X-Forwarded-Ssl: "on"
-          X-Forwarded-For: ""
+        # Security headers - Minimal, biarkan Keycloak handle CSP sendiri
         customResponseHeaders:
-          X-Content-Type-Options: "nosniff"
-          X-Frame-Options: "SAMEORIGIN"  # Keycloak butuh SAMEORIGIN untuk iframe
-          X-XSS-Protection: "1; mode=block"
-          Referrer-Policy: "strict-origin-when-cross-origin"
-        sslRedirect: true
-        forceSTSHeader: true
-        stsIncludeSubdomains: true
-        stsPreload: true
-        stsSeconds: 31536000
+          Strict-Transport-Security: "max-age=31536000; includeSubDomains"
 
-    # Headers untuk Keycloak (Development)
-    keycloak-headers-dev:
-      headers:
-        customRequestHeaders:
-          X-Forwarded-Proto: "http"
-          X-Forwarded-Host: "keycloak.localhost"
-          X-Forwarded-For: ""
-        customResponseHeaders:
-          X-Content-Type-Options: "nosniff"
-          X-Frame-Options: "SAMEORIGIN"
-          X-XSS-Protection: "1; mode=block"
-          Referrer-Policy: "strict-origin-when-cross-origin"
-        # Tidak ada sslRedirect untuk development
+  services:
+    keycloak:
+      loadBalancer:
+        servers:
+          # GANTI <KEYCLOAK_SERVER_IP> dengan IP server Keycloak
+          # Contoh: "http://192.168.4.67:8080"
+          - url: "http://<KEYCLOAK_SERVER_IP>:8080"
+        passHostHeader: true
 
-    # Compression untuk Keycloak
-    keycloak-compress:
-      compress: {}
-
-    # CORS untuk development
-    keycloak-cors-dev:
-      headers:
-        accessControlAllowMethods:
-          - GET
-          - POST
-          - PUT
-          - DELETE
-          - OPTIONS
-          - PATCH
-        accessControlAllowOriginList:
-          - "*"
-        accessControlAllowHeaders:
-          - "*"
-        accessControlAllowCredentials: true
-        accessControlMaxAge: 3600
-        addVaryHeader: true
+tls:
+  # Certificate files - harus di level tls, bukan di router
+  certificates:
+    - certFile: /etc/traefik/certs/maipark.com.crt
+      keyFile: /etc/traefik/certs/maipark.com.key
+      stores:
+        - default
+  
+  # TLS Options - format yang benar untuk Traefik v2
+  options:
+    default:
+      minVersion: "VersionTLS12"
+      cipherSuites:
+        - "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
+        - "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305"
+        - "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
 

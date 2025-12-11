@@ -1,22 +1,11 @@
-# Environment files
-.env
-.env.dev
-.env.prod
-.env.local
-.env.*.local
-
-# Certificates
-acme/acme.json
-# certs/*.crt
-# certs/*.key
+# Ignore certificate files
+certs/*.crt
+certs/*.key
 certs/*.pem
-!certs/.gitkeep
+certs/*.p12
+certs/*.pfx
+certs/acme.json
 
-# Logs
-*.log
-logs/
-
-# OS files
-.DS_Store
-Thumbs.db
+# Keep README
+!certs/README.md
 

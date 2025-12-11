@@ -1,166 +1,140 @@
-# Traefik Configuration untuk Keycloak
+# Traefik Setup untuk Server Terpisah (192.168.4.66)
 
-Konfigurasi Traefik untuk Keycloak dengan dukungan environment production dan development.
+Panduan setup Traefik di server terpisah untuk proxy ke Keycloak di server lain.
 
-## Struktur Direktori
+## 📋 Skenario Arsitektur
 
 ```
-traefik/
-├── traefik.yml              # Konfigurasi utama Traefik (production)
-├── traefik.dev.yml          # Konfigurasi Traefik untuk development
-├── docker-compose.dev.yml   # Docker Compose untuk development
-├── docker-compose.prod.yml  # Docker Compose untuk production
-├── setup.sh                 # Script untuk setup otomatis
-├── generate-selfsigned-cert.sh  # Script untuk generate self-signed certificate
-├── certs/                   # Folder untuk certificates
-│   ├── maipark.com.crt      # Wildcard certificate *.maipark.com
-│   └── maipark.com.key      # Private key
-├── acme/                    # Folder untuk Let's Encrypt certificates
-│   └── acme.json
-├── dynamic/                 # Konfigurasi dinamis
-│   └── keycloak.yml        # Konfigurasi Keycloak
-└── examples/                # Contoh docker-compose
-    └── keycloak-docker-compose.yml
+Internet
+   ↓
+[Traefik Server: 192.168.4.66]
+   - Port 80 (HTTP) → Redirect ke HTTPS
+   - Port 443 (HTTPS) → Proxy ke Keycloak
+   ↓
+[Keycloak Server: <IP_KEYCLOAK_SERVER>]
+   - Port 8080 (HTTP internal)
+   - PostgreSQL (internal)
 ```
 
-## Quick Start
+## 🚀 Langkah Setup
 
-### 1. Setup Awal
+### 1. Di Server Keycloak (Server Saat Ini)
 
-```bash
-# Jalankan setup script
-./setup.sh
-
-# Edit environment files
-nano .env.dev    # untuk development
-nano .env.prod   # untuk production
-```
-
-### 2. Development Setup
-
-```bash
-# Copy contoh environment file
-cp .env.dev.example .env.dev
-
-# Edit .env.dev sesuai kebutuhan
-nano .env.dev
-
-# Jalankan Traefik untuk development
-docker-compose -f docker-compose.dev.yml up -d
-```
-
-**Akses Dashboard Development:**
-- HTTP: http://localhost:8080
-- atau: http://traefik.localhost
-
-**Akses Keycloak Development:**
-- http://keycloak.localhost
-- http://auth.localhost
-
-### 3. Production Setup
-
-```bash
-# Copy contoh environment file
-cp .env.prod.example .env.prod
-
-# Edit .env.prod dengan domain dan email yang benar
-nano .env.prod
-
-# Jalankan Traefik untuk production
-docker-compose -f docker-compose.prod.yml up -d
-```
-
-**Akses Dashboard Production:**
-- HTTPS: https://traefik.yourdomain.com
-- (dengan Basic Auth)
-
-**Akses Keycloak Production:**
-- https://auth.maipark.com
-
-## Konfigurasi Keycloak
-
-### Service Configuration
-
-Keycloak service dikonfigurasi di `dynamic/keycloak.yml`:
-- **URL:** `http://192.168.4.67:8080/`
-- **Domain Development:** `keycloak.localhost`, `auth.localhost`
-- **Domain Production:** `auth.maipark.com`
-
-### Router Configuration
-
-**Development:**
-- EntryPoint: `http` (tidak perlu SSL)
-- Domain: `keycloak.localhost` atau `auth.localhost`
-
-**Production:**
-- EntryPoint: `https` (dengan wildcard certificate)
-- Domain: `auth.maipark.com`
-
-## Certificates
-
-### Wildcard Certificate
-
-Certificate wildcard `*.maipark.com` sudah dikonfigurasi:
-- **Certificate:** `certs/maipark.com.crt`
-- **Private Key:** `certs/maipark.com.key`
-
-Certificate ini akan otomatis digunakan untuk semua subdomain `*.maipark.com`.
-
-### Let's Encrypt (Alternatif)
-
-Jika ingin menggunakan Let's Encrypt:
-1. Set `ACME_EMAIL` di `.env.prod`
-2. Uncomment `certResolver: letsencrypt` di `dynamic/keycloak.yml`
-
-Lihat **[CERTIFICATE_SETUP.md](CERTIFICATE_SETUP.md)** untuk detail lengkap.
-
-## Dokumentasi
-
-- **[KEYCLOAK_SETUP.md](KEYCLOAK_SETUP.md)** - Panduan lengkap setup Keycloak
-- **[CERTIFICATE_SETUP.md](CERTIFICATE_SETUP.md)** - Setup certificate
-- **[TESTING_LOCALHOST.md](TESTING_LOCALHOST.md)** - Testing di localhost
-
-## Troubleshooting
-
-### Keycloak tidak bisa diakses
-
-1. **Cek Keycloak server:**
+1. **Stop Traefik yang ada:**
    ```bash
-   curl http://192.168.4.67:8080/health/ready
+   docker compose -f docker-compose-dev.yml stop traefik
+   docker compose -f docker-compose-dev.yml rm traefik
    ```
 
-2. **Cek Traefik logs:**
+2. **Gunakan docker-compose-keycloak-only.yml:**
    ```bash
-   docker logs traefik-dev -f
+   docker compose -f docker-compose-keycloak-only.yml up -d
    ```
 
-3. **Cek router di dashboard:**
-   - Buka http://localhost:8080
-   - Lihat tab "Routers"
-   - Cek router `keycloak-dev` status
+3. **Pastikan port 8080 accessible dari server Traefik:**
+   - Cek firewall: `sudo ufw allow from 192.168.4.66 to any port 8080`
+   - Atau buka port 8080 untuk network internal
 
-### Certificate tidak ter-load
-
-1. **Cek file ada:**
+4. **Catat IP server Keycloak:**
    ```bash
-   ls -lh certs/maipark.com.*
+   hostname -I
+   # atau
+   ip addr show
    ```
 
-2. **Cek permission:**
+### 2. Di Server Traefik (192.168.4.66)
+
+1. **Copy file ke server Traefik:**
    ```bash
-   chmod 600 certs/maipark.com.key
+   # Di server Keycloak, copy folder traefik-separate-server ke server Traefik
+   scp -r traefik-separate-server/ user@192.168.4.66:/path/to/traefik/
    ```
 
-### Network tidak ditemukan
+2. **Copy certificate files:**
+   ```bash
+   # Copy certificate ke server Traefik
+   scp traefik/certs/maipark.com.crt user@192.168.4.66:/path/to/traefik/certs/
+   scp traefik/certs/maipark.com.key user@192.168.4.66:/path/to/traefik/certs/
+   ```
 
+3. **Set permission certificate:**
+   ```bash
+   chmod 600 /path/to/traefik/certs/maipark.com.key
+   chmod 644 /path/to/traefik/certs/maipark.com.crt
+   ```
+
+4. **Edit konfigurasi Keycloak:**
+   ```bash
+   # Edit file dynamic/keycloak.yml
+   # Ganti <KEYCLOAK_SERVER_IP> dengan IP server Keycloak
+   # Contoh: "http://192.168.4.67:8080"
+   nano dynamic/keycloak.yml
+   ```
+
+5. **Jalankan Traefik:**
+   ```bash
+   docker compose -f docker-compose-traefik.yml up -d
+   ```
+
+## 🔧 Konfigurasi
+
+### Keycloak Server
+- **File:** `docker-compose-keycloak-only.yml`
+- **Port:** 8080 (exposed ke network)
+- **Proxy Trust:** `KC_PROXY_TRUSTED_ADDRESSES: "192.168.4.66"`
+
+### Traefik Server (192.168.4.66)
+- **File:** `docker-compose-traefik.yml`
+- **Port:** 80 (HTTP), 443 (HTTPS)
+- **Keycloak URL:** `http://<KEYCLOAK_SERVER_IP>:8080`
+
+## 🔒 Firewall Configuration
+
+### Di Server Keycloak:
 ```bash
-docker network create traefik-public
+# Allow Traefik server untuk akses port 8080
+sudo ufw allow from 192.168.4.66 to any port 8080
 ```
 
-## Catatan Penting
+### Di Server Traefik:
+```bash
+# Allow HTTP dan HTTPS
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+```
 
-1. **Security**: Jangan commit file `.env.prod` dan `acme/acme.json` ke repository
-2. **Backup**: Backup `acme/acme.json` secara berkala
-3. **Ports**: Pastikan port 80 dan 443 tidak digunakan aplikasi lain
-4. **Network**: Keycloak service harus bisa diakses dari network `traefik-public`
-5. **Keycloak Config**: Pastikan Keycloak dikonfigurasi dengan `KC_PROXY=edge`
+## ✅ Testing
+
+1. **Test koneksi dari Traefik ke Keycloak:**
+   ```bash
+   # Di server Traefik
+   curl http://<KEYCLOAK_SERVER_IP>:8080/health/ready
+   ```
+
+2. **Test akses via domain:**
+   ```bash
+   curl -k https://auth.maipark.com
+   ```
+
+3. **Cek Traefik dashboard:**
+   ```bash
+   # Akses http://192.168.4.66:8080
+   ```
+
+## 📝 Catatan Penting
+
+1. **IP Address:** Pastikan IP server Keycloak tidak berubah atau gunakan hostname yang resolve ke IP
+2. **Network:** Pastikan kedua server bisa saling akses (ping test)
+3. **Certificate:** Pastikan certificate file ada di server Traefik
+4. **Firewall:** Pastikan firewall allow koneksi antara kedua server
+
+## 🔄 Rollback
+
+Jika ingin kembali ke setup sebelumnya (Traefik di server yang sama):
+
+```bash
+# Di server Keycloak
+docker compose -f docker-compose-keycloak-only.yml down
+docker compose -f docker-compose-dev.yml up -d
+```
+

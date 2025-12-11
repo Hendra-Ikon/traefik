@@ -1,86 +1,41 @@
-global:
-  checkNewVersion: true
-  sendAnonymousUsage: false
+# Traefik Static Configuration
+# File ini berisi konfigurasi statis Traefik untuk server terpisah
+# Keycloak berjalan di server lain, jadi tidak perlu Docker provider
 
-# Entry Points
+api:
+  dashboard: true
+  insecure: true  # Hanya untuk development, di production gunakan auth
+
+# Providers - hanya file provider karena Keycloak di server lain
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+# Entrypoints
 entryPoints:
-  http:
+  web:
     address: ":80"
     http:
       redirections:
         entryPoint:
-          to: https
+          to: websecure
           scheme: https
           permanent: true
 
-  https:
+  websecure:
     address: ":443"
-    # Wildcard certificate untuk *.maipark.com
-    tls:
-      certificates:
-        - certFile: "/certs/maipark.com.crt"
-          keyFile: "/certs/maipark.com.key"
-    # Alternatif: Gunakan Let's Encrypt (uncomment jika ingin pakai Let's Encrypt)
-    # Certificate resolver akan otomatis generate jika router menggunakan certResolver
 
-# API & Dashboard
-api:
-  dashboard: true
-  insecure: false  # Override via command line: --api.insecure=true untuk development
-  debug: false     # Override via command line: --api.debug=true untuk development
-
-# Providers
-providers:
-  docker:
-    exposedByDefault: false
-    network: traefik-public
-    endpoint: "unix:///var/run/docker.sock"
-    watch: true
-    swarmMode: false
-
-  file:
-    directory: "/etc/traefik/dynamic"
-    watch: true
-    filename: ""
-
-# Let's Encrypt Certificate Resolver (untuk production)
-certificatesResolvers:
-  letsencrypt:
-    acme:
-      email: "${ACME_EMAIL}"
-      storage: "/acme/acme.json"
-      # Untuk production: gunakan httpChallenge
-      # Untuk development: bisa gunakan staging server
-      httpChallenge:
-        entryPoint: http
-      # Uncomment untuk menggunakan staging (development/testing)
-      # caServer: "https://acme-staging-v02.api.letsencrypt.org/directory"
-
-# TLS Options
-tls:
-  options:
-    default:
-      minVersion: "VersionTLS12"
-      sslProtocols:
-        - "TLSv1.2"
-        - "TLSv1.3"
-      cipherSuites:
-        - "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
-        - "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
-        - "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305"
+# TLS Configuration (optional, jika ingin pakai Let's Encrypt)
+# certificatesResolvers:
+#   letsencrypt:
+#     acme:
+#       storage: /etc/traefik/certs/acme.json
+#       tlschallenge: true
 
 # Logging
 log:
-  level: INFO  # Override via command line: --log.level=DEBUG untuk development
-  filePath: ""
-  format: json
+  level: INFO
 
-accessLog:
-  filePath: ""
-  format: json
-  bufferingSize: 100
+accessLog: {}
 
-# Metrics (opsional - uncomment jika diperlukan)
-# metrics:
-#   prometheus:
-#     entryPoint: metrics
