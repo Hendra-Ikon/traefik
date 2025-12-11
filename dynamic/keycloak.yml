@@ -32,6 +32,8 @@ http:
           # Keycloak di server terpisah: 192.168.4.67:8080
           - url: "http://192.168.4.67:8080"
         passHostHeader: true
+        # Health check dihapus karena endpoint /health/ready tidak tersedia
+        # Keycloak akan tetap dianggap healthy selama bisa diakses
 
 tls:
   # Certificate files - harus di level tls, bukan di router
